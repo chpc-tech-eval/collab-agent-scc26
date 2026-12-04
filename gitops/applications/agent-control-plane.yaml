@@ -1,0 +1,19 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: agent-control-plane
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "4"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/chpc-tech-eval/collab-agent-scc26.git
+    targetRevision: dev
+    path: gitops/resources/agent-control-plane
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: agent-control-plane
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
