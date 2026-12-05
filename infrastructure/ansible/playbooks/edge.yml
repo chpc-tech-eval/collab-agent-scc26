@@ -26,6 +26,7 @@
     dns_platform_addresses:
       - "172.26.1.21"
       - "172.26.1.22"
+    dns_student_platform_address: "172.26.1.10"
 
   tasks:
     - name: Install EPEL repository
@@ -63,6 +64,7 @@
         state: absent
 
     - name: Configure private platform DNS
+      tags: [dns]
       ansible.builtin.copy:
         dest: /etc/dnsmasq.d/scc26.conf
         owner: root
@@ -82,6 +84,7 @@
           domain-needed
           bogus-priv
           local=/scc26.internal/
+          host-record=platform.scc26.internal,{{ dns_student_platform_address }}
           {% for address in dns_platform_addresses %}
           host-record=student-platform.scc26.internal,{{ address }}
           host-record=wazuh.scc26.internal,{{ address }}
