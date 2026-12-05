@@ -1,0 +1,14 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: discord-liaison-signing
+  namespace: agent-control-plane
+spec:
+  encryptedData:
+    private.pem: AgCtFK8WgVduZxyRR4Z6XclC8ne7IAwOwmSUD26UuxNFMSyjb0mcZKovlFX+FfPtJdWRInJ4myFLCSAChhhKszdut7e+guvcgv3TXN5EHa1ziSU454AToRFvJ81g79Etiof+cottWw+ODvbp9nvht1a5jFCjI2KG8N8HVyIWEtvrVEwatXNoW/Q6aOOXeuPudjW8+t6BzjJkVPqtf1dCqS1DpYM2zRSusqT8FJ4B3PAPyf+iW8GYM9cxDY7wSIJ86099GdQmNKitMvv6YMepQjIr6tY9S3v6FspzD+/F/7eZHW2AZAwaipkCq9Wi/s0ua1Tu1IRxWPBN6tP/EeU82Lgkg9EAa54kKoee+9Leqh1T/0M8/WvRtgz5si2Aovu9xGf9zhwIvAeoRuMWfG4uGLUzaZa42/Wie6vlqoOWiQaoXPmMbZho4kAp+0cmruKostyxDHZ1In5jBddKk9BMe+G/cJLNbJ8HPD6CXAlaZF3MLQJl8vF/eLuHC1sLSGBZNAQIkldJRdmeVN5ED9RwP36Ljrxafk8AM6e5PnJeTHOa2sMDMl+uFC1PD5IWBL3JYtykIq4DWgo7ahqLO0VpC7fVyP+P8j/gtELVYhh3AHuQaTufc1x6lL4jMxnHJ6GK11X7aYxtbkGFtGZ9mcxz29USqPyoqyHxgVyCaH9KWr+pq2ug+Wbp05bErArK2Gb4kftIyWYvXBicL4KJMiHgQly4RgXytCMwT5OO3Bq97uh6nf/cd/zkJ7QJneVeM5OUuvbgmI85jlytius2lQiVbjDPD4szX2dd+NroklFJDFdEhypcv64cdZCtHJPXq+U6Ynw34kPtEWWSh1ezM6A6iXXiDTlal5tKBg==
+  template:
+    metadata:
+      name: discord-liaison-signing
+      namespace: agent-control-plane
+    type: Opaque

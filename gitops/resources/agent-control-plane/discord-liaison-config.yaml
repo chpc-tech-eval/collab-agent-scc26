@@ -1,0 +1,19 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: discord-liaison-config
+  namespace: agent-control-plane
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+data:
+  account-links.json: |
+    {
+      "links": {
+        "393995766034726913": {
+          "platform_sub": "urn:quantum-platform:user:ec016590-10b1-44b9-85ca-bbf1efbc3a41",
+          "tenant": "nyameko",
+          "scopes": ["admin:diagnostics"]
+        }
+      }
+    }
