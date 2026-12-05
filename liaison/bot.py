@@ -288,7 +288,7 @@ class LiaisonService:
                 "message": f"Access denied: Discord ID `{env['user_id']}` is not linked to an authorised platform account.",
             }
 
-        idem_key = f"discord:{env['guild_id']}:{env['channel_id']}:{env['event_id']}"
+        idem_key = str(uuid.uuid5(uuid.NAMESPACE_URL, f"discord:{env['guild_id']}:{env['channel_id']}:{env['event_id']}"))
         if not self.store.reserve(env["event_id"], idem_key, env["user_id"], principal["platform_sub"]):
             self.metrics.duplicate_suppressed.inc()
             existing = self.store.get(env["event_id"]) or {}
