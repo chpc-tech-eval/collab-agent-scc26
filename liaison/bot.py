@@ -186,7 +186,7 @@ def extract_fields(data: dict[str, Any]) -> dict[str, Any]:
         "task_id": task.get("id") or task.get("task_id") or data.get("id"),
         "run_id": run.get("id") or run.get("run_id") or task.get("run_id"),
         "status": str(run.get("status") or task.get("status") or data.get("status") or "queued").lower(),
-        "explanation": run.get("explanation") or run.get("result") or task.get("explanation") or data.get("explanation"),
+        "explanation": run.get("summary") or run.get("explanation") or run.get("result") or task.get("summary") or task.get("explanation") or data.get("summary") or data.get("explanation"),
         "evidence": data.get("evidence") or run.get("evidence") or task.get("evidence"),
         "model_latency_ms": run.get("model_latency_ms") or task.get("model_latency_ms"),
     }
