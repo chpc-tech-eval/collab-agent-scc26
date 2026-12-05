@@ -1,0 +1,14 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: discord-liaison-secrets
+  namespace: agent-control-plane
+spec:
+  encryptedData:
+    DISCORD_BOT_TOKEN: AgBN3yoY8Vubb2HFObAiLDvp/vZUbzKAkmklHULLkfRQvERo7aK4ND7FmI4vvPwaSabRwc2eDsn1gUHtgj0q8BKXH0TXZkvwpAcUMeYbt4Of32wYJ930XCSEEiqgxupLM09qHOrZLgFPbHnI2F0L0aiL76c0NA1EcaTQBqGgH77X8SRQLFnrIUAfJLlXaiph/OSEqOh7gmGFHwtRKfB4hCo3WsaQuqkiwdKojqC/vwAxOq8QZonaS+xqa1qCYbF1I5dd3dGt3M5AFixTZvUx5VVTNJIUNLUCBNXl8TGBxw3IqKsvN2ZnCa9S7dqKkkOoa9cmvNRTV7NI09IVxNsxytloD5dkYOOndypIKIUnJJ+aRpVLh+xcroJyEg3YlswCR8Vno0H1OdVWWSppvBHAcel5o0WLjI8i8zemsmhCrxigEbSrM5XvEAlwTmCA/8shhLeQ2pXgY0mLBZBGYmSgyZDb5cm6CEa30/b04xxKOFiqDICD/jcmX0U88tsGSpP8io0bJnZm7EJMmy0jJCA4pRQ5ECEwj9h9en0DSuNhexa+gEiIKjwt0SGSyy2T2UPbgZWvOA6DODzbAE+2oCpowrlUhZsuSBFQ6sP3RdTVBwmJC1OZJFDCjYOCyVj7Qte7JedXxzjNqWI3FYVFcz50w8f/CWrVIklscCW7C3HGsaakHU8LIbfsDONilZ0ALrWiP8JPamObCyQdszQiM5OMqeVK37lvMN2+vI2qBj2eGbruIkRwV0VqdBOtX6hfMmXyWANJg/KXiOSEsD0zWGC7W512uMGYm5gdKv8=
+  template:
+    metadata:
+      name: discord-liaison-secrets
+      namespace: agent-control-plane
+    type: Opaque
