@@ -1,4 +1,0 @@
-extends: relaxed
-
-rules:
-  new-line-at-end-of-file: disable
