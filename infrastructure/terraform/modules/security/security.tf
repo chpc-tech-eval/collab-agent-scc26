@@ -59,3 +59,45 @@ resource "openstack_networking_secgroup_rule_v2" "vpn_ssh" {
   port_range_max    = 22
   remote_ip_prefix  = var.vpn_cidr
 }
+
+# Allows the API Load Balancer to reach Traefik NodePorts on Kubernetes workers.
+resource "openstack_networking_secgroup_rule_v2" "vpn_ingress" {
+  for_each = {
+    "worker-01-http"  = { host = "k8s-worker-01", port = 30080 }
+    "worker-01-https" = { host = "k8s-worker-01", port = 30443 }
+    "worker-02-http"  = { host = "k8s-worker-02", port = 30080 }
+    "worker-02-https" = { host = "k8s-worker-02", port = 30443 }
+  }
+
+  security_group_id = openstack_networking_secgroup_v2.this[each.value.host].id
+  direction         = "ingress"
+  ethertype         = "IPv4"
+  protocol          = "tcp"
+  port_range_min    = each.value.port
+  port_range_max    = each.value.port
+  remote_ip_prefix  = "172.26.1.10/32"
+}
+
+# Allows VPN clients to reach HTTP on api-lb-01.
+# Allows VPN clients to reach HTTPS on api-lb-01.
+# Does not open these ports on the Kubernetes workers or other servers.
+# Does not change the existing SSH or Kubernetes API rules.
+resource "openstack_networking_secgroup_rule_v2" "api_lb_http" {
+  security_group_id = openstack_networking_secgroup_v2.this["api-lb-01"].id
+  direction         = "ingress"
+  ethertype         = "IPv4"
+  protocol          = "tcp"
+  port_range_min    = 80
+  port_range_max    = 80
+  remote_ip_prefix  = var.vpn_cidr
+}
+
+resource "openstack_networking_secgroup_rule_v2" "api_lb_https" {
+  security_group_id = openstack_networking_secgroup_v2.this["api-lb-01"].id
+  direction         = "ingress"
+  ethertype         = "IPv4"
+  protocol          = "tcp"
+  port_range_min    = 443
+  port_range_max    = 443
+  remote_ip_prefix  = var.vpn_cidr
+}
