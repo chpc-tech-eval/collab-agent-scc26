@@ -5,6 +5,7 @@ resources:
 - api.yaml
 - configmap.yaml
 - hermes.yaml
+- hermes-installer-config.yaml
 - migrate-job.yaml
 - namespace.yaml
 - networkpolicy.yaml

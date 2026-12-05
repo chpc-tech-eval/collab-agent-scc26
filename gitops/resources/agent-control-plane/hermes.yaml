@@ -76,6 +76,14 @@ spec:
           mountPath: /var/lib/hermes
         - name: tmp
           mountPath: /tmp
+        - name: installer-config
+          mountPath: /etc/pip.conf
+          subPath: pip.conf
+          readOnly: true
+        - name: installer-config
+          mountPath: /etc/uv/uv.toml
+          subPath: uv.toml
+          readOnly: true
         readinessProbe:
           exec:
             command:
@@ -103,6 +111,9 @@ spec:
       - name: tmp
         emptyDir:
           sizeLimit: 256Mi
+      - name: installer-config
+        configMap:
+          name: hermes-installer-config
   volumeClaimTemplates:
   - metadata:
       name: profile
