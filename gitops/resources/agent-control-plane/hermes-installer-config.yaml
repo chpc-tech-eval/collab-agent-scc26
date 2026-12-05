@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hermes-installer-config
+  namespace: agent-control-plane
+data:
+  pip.conf: |
+    [global]
+    no-index = true
+    disable-pip-version-check = true
+  uv.toml: |
+    offline = true
