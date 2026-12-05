@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import uuid
+
 import json
 import sys
 from pathlib import Path
@@ -84,7 +86,7 @@ def test_1_valid_envelope_and_jwt(harness):
     assert "Pods are Ready." in res["message"]
 
     req = post_route.calls[0].request
-    assert req.headers["Idempotency-Key"] == "discord:1314000000000000100:1314000000000000200:1314000000000000001"
+    assert req.headers["Idempotency-Key"] == str(uuid.uuid5(uuid.NAMESPACE_URL, "discord:1314000000000000100:1314000000000000200:1314000000000000001"))
     claims = jwt.decode(req.headers["Authorization"].removeprefix("Bearer "), pub_pem, algorithms=["EdDSA"], audience="agent-control-plane")
     assert claims["iss"] == "quantum-platform"
     assert claims["sub"] == "urn:quantum-platform:user:ec016590-10b1-44b9-85ca-bbf1efbc3a41"
