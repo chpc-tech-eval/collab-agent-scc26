@@ -1,0 +1,99 @@
+\documentclass[tikz,border=8pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usetikzlibrary{arrows.meta, positioning, fit, backgrounds, shadings}
+
+% Team Jargon Logo Palette (Periwinkle Blue -> Lavender Purple -> Rose Pink)
+\definecolor{jargonBlue}{HTML}{6C84F2}
+\definecolor{jargonBlueFill}{HTML}{EDF1FE}
+\definecolor{jargonPurple}{HTML}{A471E4}
+\definecolor{jargonPurpleFill}{HTML}{F5EFFD}
+\definecolor{jargonPink}{HTML}{EC76BD}
+\definecolor{jargonPinkFill}{HTML}{FDF0F8}
+\definecolor{jargonBlendFill}{HTML}{F2EEFE}
+
+% Neutrals & Containers
+\definecolor{zoneFill}{HTML}{FAF9FE}
+\definecolor{ink}{HTML}{111827}
+
+\begin{document}
+\begin{tikzpicture}[
+    node distance=10mm and 14mm,
+    every node/.style={text=ink},
+    card/.style n args={2}{
+        rectangle, rounded corners=4.5pt,
+        draw=#1, fill=#2, line width=1pt,
+        minimum width=31mm, minimum height=13mm,
+        align=center, font=\footnotesize
+    },
+    flow/.style={-{Stealth[length=2.4mm, width=1.8mm]}, line width=0.95pt, draw=ink!80},
+    tag/.style={font=\scriptsize\bfseries, fill=white, text=ink!85, inner sep=1.8pt, rounded corners=2pt}
+]
+
+% Row 1: User-Facing Identity (Periwinkle Blue)
+\node[card={jargonBlue}{jargonBlueFill}] (client) {
+    \textbf{Discord / Browser}\\[2pt]
+    {\scriptsize Authenticated Session}
+};
+
+\node[card={jargonBlue}{jargonBlueFill}, right=18mm of client] (platform) {
+    \textbf{Student Platform}\\[2pt]
+    {\scriptsize Role Check + Ed25519 Sign}
+};
+
+% Row 2: Control Plane & State (Lavender Purple)
+\node[card={jargonPurple}{jargonPurpleFill}, below=14mm of platform] (api) {
+    \textbf{ACP API}\\[2pt]
+    {\scriptsize Verify Claims \& Enqueue}
+};
+
+\node[card={jargonPurple}{jargonPurpleFill}, left=18mm of api] (pg) {
+    \textbf{ACP PostgreSQL}\\[2pt]
+    {\scriptsize Schema v8 Audit Ledger}
+};
+
+% Row 3: Worker (Rose Pink) & Isolated Services (Blue/Purple Blend)
+\node[card={jargonPink}{jargonPinkFill}, below=14mm of api] (hermes) {
+    \textbf{Singleton Hermes}\\[2pt]
+    {\scriptsize Tokenless, Shell-Free}\\
+    {\scriptsize Cinder Profile PVC}
+};
+
+\node[card={jargonBlue}{jargonBlendFill}, left=18mm of hermes] (prom) {
+    \textbf{Prometheus}\\[2pt]
+    {\scriptsize Read-Only Pod Metrics}
+};
+
+\node[card={jargonPurple}{jargonBlendFill}, right=13mm of hermes] (ollama) {
+    \textbf{Inference Service}\\[2pt]
+    {\scriptsize Ollama (\texttt{llama3.2:1b})}\\
+    {\scriptsize Port 11434 Only}
+};
+
+% Trust Boundary Containers
+\begin{scope}[on background layer]
+    \node[draw=jargonBlue!65, dashed, line width=0.85pt, rounded corners=6pt, fill=zoneFill,
+          fit=(client)(platform), inner sep=7pt,
+          label={[font=\scriptsize\bfseries, text=jargonBlue!90!black]above:User-Facing Identity Boundary}] {};
+
+    \node[draw=jargonPurple!65, dashed, line width=0.85pt, rounded corners=6pt, fill=zoneFill,
+          fit=(pg)(api), inner sep=7pt,
+          label={[font=\scriptsize\bfseries, text=jargonPurple!90!black]above:Control Plane \& Canonical State}] {};
+
+    \node[draw=jargonPink, dashed, line width=1pt, rounded corners=6pt, fill=jargonPinkFill!45,
+          fit=(hermes), inner sep=7pt,
+          label={[font=\scriptsize\bfseries, text=jargonPink!85!black]below:Cilium Default-Deny Egress}] {};
+\end{scope}
+
+% Arrows & Labels
+\draw[flow] (client) -- node[tag, above] {OAuth / UI} (platform);
+\draw[flow] (platform) -- node[tag, right=2pt] {Ed25519 Assertion} (api);
+\draw[flow] (api) -- node[tag, above] {Persist Task} (pg);
+\draw[flow] (api) -- node[tag, right=2pt] {Dispatch} (hermes);
+\draw[flow] (hermes) -- node[tag, above] {Query} (prom);
+\draw[flow] (hermes) -- node[tag, above] {Summarize} (ollama);
+\draw[flow, dashed, draw=jargonPurple!90!black] (hermes.north west) -- node[tag, sloped, above] {Persist Evidence} (pg.south east);
+
+\end{tikzpicture}
+\end{document}
