@@ -55,6 +55,8 @@ spec:
         acp-role: discord-liaison
     spec:
       automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: ghcr-pull-secret
       securityContext:
         fsGroup: 10001
         runAsGroup: 10001

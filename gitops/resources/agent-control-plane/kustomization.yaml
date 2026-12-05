@@ -9,6 +9,7 @@ resources:
   - discord-liaison-sealed.yaml
   - discord-liaison-signing-sealed.yaml
   - discord-liaison.yaml
+  - ghcr-pull-secret-sealed.yaml
   - hermes.yaml
   - hermes-installer-config.yaml
   - migrate-job.yaml
