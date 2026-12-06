@@ -1,135 +1,183 @@
-# One repository is enough
+# Repository Architecture and Development Workflow
 
-Your team works from **this repository**. You do not need a second Argo CD/GitOps repository for this six-week project.
+## Overview
 
-The intended layout is:
+The UWC SCC26 team maintains a unified repository containing infrastructure configuration, Kubernetes desired state, application source code, technical documentation and research deliverables.
+
+This approach provides a central source of truth for the project and allows implementation decisions, deployment configuration and experimental evidence to be tracked through Git.
+
+## Repository structure
 
 ```text
-<team-repository>/
-├── README.md
-├── CONTRIBUTING.md
-├── week1/ ... week4/
-├── infrastructure/
-│   ├── terraform/
-│   └── ansible/
-├── platform/
-│   └── Student Project Platform source/configuration
+collab-agent-scc26/
+├── .github/
+│   └── workflows/       # CI and container image builds
+├── docs/                # Technical and operational documentation
 ├── gitops/
-│   ├── bootstrap/
-│   ├── applications/
-│   └── resources/
-├── project/
-│   └── Week-5 team-specific work
-├── paper/
-├── poster/
-└── .github/
-    └── workflows/
+│   ├── applications/    # Argo CD application definitions
+│   └── resources/       # Kubernetes workload configuration
+├── infrastructure/
+│   ├── terraform/      # OpenStack infrastructure provisioning
+│   └── ansible/         # Host configuration and automation
+├── liaison/             # Discord liaison implementation
+├── platform/            # Student Project Platform
+├── project/             # Project-specific requirements
+├── paper/               # Technical research paper
+├── poster/              # Research poster
+├── week1/               # Infrastructure provisioning
+├── week2/               # Kubernetes and GitOps
+├── week3/               # Observability and security
+├── week4/               # Agent Control Plane integration
+├── week5/               # Discord liaison development
+├── week6/               # Research and reproducibility
+├── week7/               # Consolidation and release
+├── CONTRIBUTING.md
+└── README.md
 ```
 
-Argo CD watches the `gitops/` path in this same repository. GitHub Actions can build project/Student Platform images and publish them to GHCR. This keeps the learning path visible in one place.
+## Separation of responsibilities
 
-## You do not clone Quantum Platform
+| Directory | Responsibility |
+|---|---|
+| `infrastructure/terraform/` | Infrastructure provisioning and network resources |
+| `infrastructure/ansible/` | Operating system and host-level configuration |
+| `gitops/` | Declarative Kubernetes application management |
+| `platform/` | Student-facing platform source code |
+| `liaison/` | Discord integration, authentication and request tracking |
+| `docs/` | Architecture, deployment, validation and operational guidance |
+| `paper/` and `poster/` | Academic and research deliverables |
 
-The production `nyameko/quantum-platform` repository is **reference architecture only** for this programme. It is larger than the student exercise and includes identity/programme/access functionality you do not need.
+This separation allows individual components to evolve without requiring unrelated infrastructure or application changes.
 
-Instead, you deploy a deliberately small **Student Project Platform** from this repository:
+## GitOps integration
 
-```text
-browser
-   ↓
-Student Project Platform
-   ├── Astro frontend
-   ├── small authenticated backend/API
-   └── PostgreSQL
-          ↓
-      persistent Cinder PVC
+Argo CD reconciles Kubernetes application definitions maintained in this repository.
+
+GitHub Actions provides container build workflows, while GitHub Container Registry (GHCR) distributes application images.
+
+```mermaid
+flowchart TD
+    A[Developer] --> B[Feature Branch]
+    B --> C[Pull Request]
+    C --> D[Reviewed Git Revision]
+    D --> E[GitHub Actions]
+    D --> F[GitOps Configuration]
+    E --> G[GHCR]
+    F --> H[Argo CD]
+    G --> I[Kubernetes Workloads]
+    H --> I
 ```
 
-By Week 4 it gains one bounded agent interface:
+Permanent Kubernetes configuration changes are maintained in Git rather than applied through undocumented manual edits.
 
-```text
-Student Project Platform
-        ↓ authenticated server-side request
-Agent Control Plane
-        ↓
-PostgreSQL task/run history
-        ↓
-Hermes worker
-        ↓
-approved A100/H200 model endpoint
+## Application architecture
+
+The team uses a student-sized platform rather than deploying the complete upstream Quantum Platform.
+
+The implemented architecture incorporates:
+
+- Student Project Platform frontend and backend.
+- Agent Control Plane API.
+- Persistent PostgreSQL task and run history.
+- Hermes worker.
+- Discord liaison service.
+- Persistent SQLite request tracking.
+- Ollama model-serving component.
+
+The ACP and Hermes components are deployed using upstream container images, while project-specific Discord integration is maintained within this repository.
+
+See [System Architecture](ARCHITECTURE.md) for implementation details.
+
+## Branching strategy
+
+The team follows a reviewed integration and release workflow.
+
+```mermaid
+flowchart LR
+    A[Feature Branch] --> D[dev]
+    B[Fix Branch] --> D
+    C[Documentation Branch] --> D
+    D -->|Reviewed Release PR| E[main]
 ```
 
-Students also do **not** need to clone `agent-control-plane` merely to operate it. Deploy the instructor-approved, immutable upstream ACP/Hermes images through your repository's GitOps configuration. Clone/fork ACP only if your project later makes a genuine source contribution.
+| Branch | Purpose |
+|---|---|
+| `main` | Demonstrable and released project state |
+| `dev` | Integration of reviewed development work |
+| `feature/*` | New functionality |
+| `fix/*` | Defect resolution |
+| `documentation/*` | Documentation and repository improvements |
 
-The same principle applies to `infra-hpc-qc-k8s`: it remains the instructor/reference implementation. The student-sized Terraform, Ansible and GitOps material needed for this project belongs here, already distilled to the five-node POC.
+Normal development changes target `dev`. Release changes are promoted to `main` through a reviewed release pull request.
 
+Direct pushes and force pushes to protected branches are prohibited under the programme workflow.
 
-# Git workflow and branch protection
+## Development procedure
 
-This repository uses a small version of the same release discipline used by the larger platform projects.
-
-```text
-                  main
-            protected / release
-                   ▲
-                   │ PR at release/consolidation
-                   │
-                  dev
-       protected integration branch
-                   ▲
-        ┌──────────┼──────────┐
-        │          │          │
-   feature/*     fix/*      docs/*
-```
-
-## Branch roles
-
-- `main` is the protected, demonstrable/released state. Students do **not** push directly to it.
-- `dev` is the protected integration branch for the active project.
-- normal work begins from `dev` on short-lived branches such as `feature/week2-cinder`, `fix/edge-dns` or `docs/week3-evidence`;
-- pull requests normally target `dev`;
-- during the final release/consolidation, the mentor/team opens a reviewed `dev → main` pull request.
-
-If `dev` does not yet exist, the instructor/maintainer can create it from the prepared baseline before student work begins:
+Run from the team workstation:
 
 ```bash
-# RUN ON: WORKSTATION (maintainer only during initial setup)
-git switch main
-git pull --ff-only
-git switch -c dev
-git push -u origin dev
-```
-
-## Recommended GitHub protection / ruleset
-
-Protect **both `main` and `dev`**. At minimum:
-
-- require changes through pull requests;
-- require at least one approving review (the instructor may require more for `main`);
-- require conversation resolution before merge;
-- require configured CI/status checks to pass once those workflows exist;
-- block force pushes;
-- block branch deletion;
-- keep bypass permissions limited to maintainers/instructors;
-- do not allow students to merge secrets, generated credentials, kubeconfigs or private environment files.
-
-For `main`, use the stricter rule: normal student feature PRs should **not** target `main`; release only from a reviewed `dev` state.
-
-## Student branch workflow
-
-```bash
-# RUN ON: WORKSTATION
+git fetch origin
 git switch dev
 git pull --ff-only
-git switch -c feature/<short-description>
-
-# work, test, commit
-git add <files>
-git diff --cached
-git commit -m "<type>: <what changed and why>"
-git push -u origin feature/<short-description>
+git switch -c feature/example
 ```
 
-Then open a GitHub pull request into `dev`, describe the evidence used to validate the change, and request review.
+After implementing and validating a change:
 
-Good commits are small enough to understand and revert. Git history is part of your engineering evidence.
+```bash
+git status
+git add <changed-files>
+git diff --cached
+git diff --cached --check
+git commit -m "feat: describe the implementation"
+git push -u origin feature/example
+```
+
+Create a pull request targeting `dev` and include:
+
+- Description and motivation.
+- Affected infrastructure or application layer.
+- Validation evidence.
+- Risk and rollback procedure.
+- Required review and security checks.
+
+## Implementation history
+
+Selected pull requests demonstrate the development of the project:
+
+| Pull request | Contribution |
+|---|---|
+| [#22](https://github.com/chpc-tech-eval/collab-agent-scc26/pull/22) | Hermes model backend integration |
+| [#23](https://github.com/chpc-tech-eval/collab-agent-scc26/pull/23) | ACP diagnostic target |
+| [#29](https://github.com/chpc-tech-eval/collab-agent-scc26/pull/29) | API load balancer and ingress access |
+| [#30](https://github.com/chpc-tech-eval/collab-agent-scc26/pull/30) | Discord liaison implementation |
+| [#31](https://github.com/chpc-tech-eval/collab-agent-scc26/pull/31) | Discord liaison persistent storage configuration |
+| [#33](https://github.com/chpc-tech-eval/collab-agent-scc26/pull/33) | UUID-based idempotency improvements |
+| [#34](https://github.com/chpc-tech-eval/collab-agent-scc26/pull/34) | ACP response rendering improvements |
+
+The repository history provides an engineering record of implementation, integration and corrective work.
+
+## Review and release requirements
+
+The programme requires:
+
+- Reviewed pull requests.
+- Passing configured CI checks.
+- Resolution of review conversations.
+- Protection against unauthorised direct pushes.
+- Inspection for accidentally committed credentials.
+- Traceable source revisions and container images.
+
+Final release preparation additionally requires accepted experimental evidence, documented limitations and reproducibility information.
+
+See [Engineering Handover](HANDOVER.md) for the release checklist.
+
+## Related documentation
+
+- [System Architecture](ARCHITECTURE.md)
+- [Deployment Guide](DEPLOYMENT.md)
+- [System Validation](VALIDATION.md)
+- [Secrets and Local Files](SECRETS-AND-LOCAL-FILES.md)
+- [Experiment Provenance](EXPERIMENT-PROVENANCE.md)
+- [Contribution Guidelines](../CONTRIBUTING.md)
