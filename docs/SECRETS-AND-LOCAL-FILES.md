@@ -140,7 +140,7 @@ Unauthorised history rewrites and force pushes are prohibited.
 
 Automated secret detection supplements manual review but does not replace it.
 
-Final release preparation requires confirmation of outstanding security findings and verification that sensitive credentials remain outside the published repository.
+Repository security is maintained through credential isolation, encrypted secret management, automated scanning and reviewed pull requests.
 
 ## Related documentation
 

@@ -1,179 +1,266 @@
-# Human–Agent Collaboration — Discord Operations Gateway
+# Collab Agent — Discord Operations Gateway
 
-Welcome to the CHPC SCC26 student engineering programme. The first four weeks are a common platform build shared by all five teams; Week 5 applies that platform to **Collab Agent**, Week 6 produces the technical paper/poster and reproducibility evidence, and Week 7 consolidates the work.
+**University of the Western Cape | CHPC Student Cluster Competition 2026**
 
-> [!IMPORTANT]
-> You are not expected to know every technology on day one. Build one layer, validate it, understand what owns it, then continue. The goal is competence and reproducibility—not surviving a giant command dump.
+A cloud-native platform for persistent, authenticated and auditable human–agent collaboration through Discord.
 
-## Project question
+![Kubernetes](https://img.shields.io/badge/Kubernetes-326CE5?logo=kubernetes&logoColor=white)
+![OpenStack](https://img.shields.io/badge/OpenStack-ED1944?logo=openstack&logoColor=white)
+![Terraform](https://img.shields.io/badge/Terraform-844FBA?logo=terraform&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)
+![Argo CD](https://img.shields.io/badge/Argo_CD-EF7B4D?logo=argo&logoColor=white)
+![Discord](https://img.shields.io/badge/Discord-5865F2?logo=discord&logoColor=white)
 
-> Can Discord provide a useful conversational interface to platform agents while preserving identity, authorisation, persistent history, auditability and least privilege?
+[Overview](#project-overview) · [Architecture](#system-architecture) · [Deployment](#deployment-and-reproducibility) · [Repository](#repository-structure) · [Research](#research-deliverables)
 
-## Start here
+---
 
-1. [Week 1 — OpenStack → Terraform → Ansible](week1/README.md)
-2. [Week 2 — Kubernetes substrate & GitOps](week2/README.md)
-3. [Week 3 — Observability, security & Student Project Platform](week3/README.md)
-4. [Week 4 — Agent Control Plane & Hermes](week4/README.md)
-5. [Week 5 — Discord → ACP Persistent Collaboration MVP](week5/README.md)
-6. [Week 6 — reproducibility rebuild, IEEE paper & poster](week6/README.md)
-7. [Week 7 — consolidation, handover & release](week7/README.md)
+## Project Overview
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before making repository changes and [docs/COMMAND-LOCATIONS.md](docs/COMMAND-LOCATIONS.md) before running infrastructure/Kubernetes commands.
+Collab Agent investigates how conversational interfaces can provide controlled access to agentic research infrastructure without compromising identity, authorisation, persistence or auditability.
 
-Also read [docs/UPSTREAM-REFERENCE-MAP.md](docs/UPSTREAM-REFERENCE-MAP.md) and use [docs/EXPERIMENT-PROVENANCE.md](docs/EXPERIMENT-PROVENANCE.md) from Week 3 onward.
+The project integrates Discord with an Agent Control Plane (ACP), allowing conversational requests to enter a managed agent workflow rather than providing direct access to infrastructure.
 
-## Programme cadence
+### Engineering objectives
 
-- Core project: six weeks, followed by Week 7 consolidation.
-- Tentative collaborative working session: **Friday 14:00–18:00**.
-- Sebowa, A100 and H200 access are separate resource domains and may have different credentials/authorisation.
-- Current expected access horizon: **15 December 2026**, subject to instructor/provider updates.
-- Discord is the live collaboration space; GitHub is the engineering system of record.
+- Authenticated human–agent interaction through Discord.
+- Explicit identity mapping and controlled access to agent capabilities.
+- Persistent task and execution history.
+- Duplicate request suppression and reliable response handling.
+- Declarative infrastructure provisioning and application deployment.
+- Observable, reproducible and auditable operations.
 
-## Common five-node POC
+## System Architecture
 
-| Role | vCPU | RAM | Storage | Purpose |
-| --- | ---: | ---: | ---: | --- |
-| `edge-01` | 4 | 10 GiB | 50 GiB | WireGuard, Pi-hole/DNS, nftables, Wazuh Manager, Suricata |
-| `api-lb-01` | 2 | 4 GiB | 25 GiB | HAProxy and stable Kubernetes API endpoint |
-| `k8s-cp-01` | 4 | 8 GiB | 30 GiB | Kubernetes control plane and cluster administration point |
-| `k8s-worker-01` | 8 | 16 GiB | 40 GiB | platform/workbench/project workloads |
-| `k8s-worker-02` | 8 | 16 GiB | 40 GiB | platform/workbench/project workloads |
-| **POC total** | **26** | **54 GiB** | **185 GiB** | excludes separate A100/H200 resources |
+For the detailed component design, request lifecycle,
+authentication model and storage configuration, see
+[System Architecture](docs/ARCHITECTURE.md).
 
-Your team owns the final architecture. If you depart from this baseline, document the reason and the evidence supporting the change.
+The platform combines OpenStack infrastructure, Kubernetes orchestration, GitOps deployment and application-level agent integration.
 
-## The operating model
+```mermaid
+flowchart TD
+    U[Discord User] --> D[Discord Liaison]
+    B[Browser User] --> P[Student Project Platform]
 
-```text
-                    STUDENT WORKSTATION
-          Git · OpenStack CLI · Terraform · Ansible · kubeseal
-                              │
-                     provision/configure
-                              ▼
-                    SEBOWA OPENSTACK
-        edge-01 · api-lb-01 · k8s-cp-01 · workers
-                              │
-                              ▼
-                       KUBERNETES
-         Cilium · Cinder · Argo CD · Traefik · monitoring
-                   │                    │
-                   │                    └── Student Project Platform
-                   │                               │
-                   └───────────────────────────────┤
-                                                   ▼
-                                          Agent Control Plane
-                                                   │
-                                                Hermes
-                                                   │
-                                      approved remote inference
-                                           ┌───────┴───────┐
-                                           ▼               ▼
-                                         A100             H200
+    subgraph K8S[Kubernetes Platform]
+        D --> A[Agent Control Plane]
+        P --> A
+        A --> DB[(PostgreSQL)]
+        DB --> C[Cinder Persistent Storage]
+        A --> H[Hermes Runtime]
+        M[Prometheus and Grafana]
+        G[Argo CD]
+        T[Traefik Ingress]
+    end
+
+    H --> I[Configured Model Backend]
+    R[GitHub Repository] --> G
+    G --> K8S
+    T --> P
+    O[OpenStack Infrastructure] --> K8S
 ```
 
-**Kubernetes administration happens from `k8s-cp-01`, not from your personal workstation.** Permanent Kubernetes application changes live in Git and are reconciled by Argo CD.
+*Logical architecture. Deployment configuration and model backend selection are defined in the GitOps manifests.*
 
-## One team repository
+### Infrastructure
 
-You need only this repository for the student project. It contains student-sized infrastructure, Student Project Platform source/configuration, GitOps desired state, project-specific work, evidence, paper and poster material. See [docs/REPOSITORY-MODEL.md](docs/REPOSITORY-MODEL.md).
+The project builds upon a five-node OpenStack proof-of-concept environment.
 
-You are **not required to clone** the production `quantum-platform` repository. You are also not required to clone ACP just to operate it; use pinned instructor-approved images and configuration first.
+| Node | vCPU | RAM | Storage | Responsibility |
+|---|---:|---:|---:|---|
+| `edge-01` | 4 | 10 GiB | 50 GiB | Private access, DNS and network security |
+| `api-lb-01` | 2 | 4 GiB | 25 GiB | HAProxy and Kubernetes API endpoint |
+| `k8s-cp-01` | 4 | 8 GiB | 30 GiB | Kubernetes control plane |
+| `k8s-worker-01` | 8 | 16 GiB | 40 GiB | Application workloads |
+| `k8s-worker-02` | 8 | 16 GiB | 40 GiB | Application workloads |
+| **Baseline total** | **26** | **54 GiB** | **185 GiB** | |
 
-## Weeks 1–4: common platform qualification
+Separate inference resources are excluded from these baseline totals.
 
-| Week | Goal | Exit gate |
-| --- | --- | --- |
-| 1 | OpenStack → Terraform → Ansible | five-node POC reproducibly provisioned and host bootstrap validated |
-| 2 | Kubernetes + GitOps | 1 CP + 2 workers, Cilium, Cinder, Argo, Sealed Secrets, Traefik/TLS |
-| 3 | observability/security + Student Project Platform | live metrics, fresh Wazuh/Suricata evidence and authenticated browser platform with persistent DB |
-| 4 | ACP + Hermes | Student Platform → ACP → evidence → Hermes → approved remote model → persistent history |
+### Technology Stack
 
-## Week 5 — Collab Agent
+| Layer | Technologies |
+|---|---|
+| Cloud infrastructure | OpenStack, Terraform |
+| Configuration management | Ansible |
+| Private networking | WireGuard, Pi-hole, HAProxy |
+| Container orchestration | Kubernetes, Cilium |
+| Persistent storage | OpenStack Cinder, PostgreSQL |
+| Continuous delivery | GitHub Actions, GHCR, Argo CD |
+| Ingress and certificates | Traefik, cert-manager |
+| Secrets management | Sealed Secrets |
+| Observability | Prometheus, Grafana |
+| Security monitoring | Wazuh, Suricata |
+| Agent integration | Agent Control Plane, Hermes |
+| Conversational interface | Discord, Python |
 
-Build a minimal Discord adapter that maps an explicitly linked user to an authenticated ACP task, returns the persisted result to Discord, and continues to work after ACP/Hermes pod replacement. Telegram and mutation capabilities are stretch goals after this vertical slice works.
+## Deployment and Reproducibility
 
-Minimum project evidence:
+For prerequisites, deployment stages, validation and recovery
+procedures, see the [Deployment Guide](docs/DEPLOYMENT.md).
 
-- One Discord message → authenticated ACP task → persistent task/run → reply vertical slice.
-- External identity mapping that does not trust display names alone.
-- Duplicate/retry handling and an unauthorised-user denial test.
-- Proof that deleting/respawning the agent runtime does not lose canonical task results.
-- Basic latency/error telemetry and a clear privacy/retention statement.
+Infrastructure and application deployment are maintained within this repository.
 
-## Week 6 — publication + reproducibility
-
-Week 6 is not “show the cluster that has survived since Week 2”. You must demonstrate that the system can be reconstructed from its declared sources and protected inputs.
-
-Deliverables:
-
-- a **3–5 page, two-column IEEE-style technical paper** using the scaffold under [`paper/`](paper/README.md);
-- a high-quality technical poster using [`poster/`](poster/README.md);
-- a short live demonstration;
-- a tear-down/rebuild or instructor-approved equivalent reproducibility exercise;
-- exact Git SHAs, image digests, configuration/experiment identifiers and acceptance evidence;
-- an honest limitations/failure section.
-
-## Week 7 — consolidation
-
-Use Week 7 to fix documentation revealed by the rebuild, close/triage issues, remove stale resources and secrets, prepare clean upstream contributions where appropriate, and merge the reviewed `dev` release state into protected `main`.
-
-## Four student roles
-
-| Primary role | Ownership |
-| --- | --- |
-| **Infrastructure deployment** | OpenStack, Terraform, networking, security groups, DNS/firewall design |
-| **Cloud automation** | Ansible, Kubernetes bootstrap, Cilium, Cinder |
-| **CI/CD, telemetry & security** | GitHub Actions, Argo CD, Prometheus/Grafana, Wazuh, Suricata |
-| **Frontend, agents & project specialisation** | Student Project Platform, ACP/Hermes integration and Week-5 work |
-
-These are starting responsibilities, not silos. Rotate ownership after major milestones and make sure every team member can explain the full architecture.
-
-## Engineering rules
-
-1. **No plaintext secrets in Git.**
-2. **No `kubectl` or Argo administration from personal workstations.** Use `k8s-cp-01`.
-3. **No permanent `kubectl edit` fixes.** Diagnose imperatively; repair desired state in Git.
-4. **No direct student pushes to protected `main` or `dev`.** Use short-lived branches and PRs.
-5. **Do not treat Argo `Synced`, a green pod, or a successful Terraform command as end-to-end proof.** Validate the user/service outcome.
-6. **Record evidence as you work.** Do not try to reconstruct six weeks of provenance on submission day.
-7. **GPU access is separate from Sebowa.** Never assume Kubernetes has direct ownership of A100/H200 hardware unless the instructor explicitly configures it that way.
-
-## Reference repositories
-
-These are reference/upstream implementations, not mandatory student checkouts:
-
-- `nyameko/infra-hpc-qc-k8s` — instructor/reference infrastructure architecture and deeper tutorials;
-- `nyameko/quantum-platform` — production portal architecture **for reference only**; students use Student Project Platform;
-- `nyameko/agent-control-plane` — upstream ACP/Hermes source and immutable images;
-- `nyameko/quantum-workflows` — reference for immutable runners, structured results and provenance discipline;
-- `chpc-tech-eval/scc` — teaching/tutorial style and HPC learning lineage.
-
-When the instructor announces a tested version/image, record it. Avoid silently mixing different weekly baselines across team members.
-
-## What success looks like
-
-A successful team can explain and reproduce this chain:
-
-```text
-Git / Terraform / Ansible
-          ↓
-OpenStack infrastructure
-          ↓
-Kubernetes + Cilium + Cinder
-          ↓
-GitHub + Argo CD
-          ↓
-observability + security evidence
-          ↓
-Student Project Platform
-          ↓
-Agent Control Plane + Hermes
-          ↓
-project-specific result
-          ↓
-paper/poster with traceable evidence
+```mermaid
+flowchart LR
+    A[Terraform] --> B[OpenStack]
+    B --> C[Ansible]
+    C --> D[Kubernetes]
+    D --> E[Argo CD]
+    E --> F[Platform Services]
+    F --> G[ACP and Hermes]
+    G --> H[Discord Liaison]
 ```
 
-Keep calm, ask good questions, validate one layer at a time, and leave the repository better than you found it.
+### Deployment sequence
+
+1. Provision OpenStack infrastructure using Terraform.
+2. Configure hosts, private networking and HAProxy using Ansible.
+3. Bootstrap Kubernetes, Cilium and persistent storage.
+4. Configure Argo CD and Sealed Secrets.
+5. Reconcile platform, monitoring and security services.
+6. Deploy the Agent Control Plane and Hermes runtime.
+7. Deploy and validate the Discord liaison.
+
+### Deployment documentation
+
+| Resource | Description |
+|---|---|
+| [Infrastructure](infrastructure/README.md) | Infrastructure ownership and deployment |
+| [Terraform](infrastructure/terraform/environment/README.md) | Cloud provisioning |
+| [GitOps](gitops/README.md) | Application deployment and reconciliation |
+| [Command locations](docs/COMMAND-LOCATIONS.md) | Correct administrative execution environments |
+| [Secrets management](docs/SECRETS-AND-LOCAL-FILES.md) | Protected configuration and credentials |
+| [Reproducibility](week6/README.md) | Rebuild procedure and acceptance criteria |
+
+Kubernetes administration is performed from `k8s-cp-01`. Permanent application changes are managed through Git and reconciled by Argo CD.
+
+## Repository Structure
+
+```text
+.
+├── .github/          # CI/CD workflows and PR templates
+├── docs/             # Engineering documentation
+├── infrastructure/
+│   ├── terraform/   # OpenStack provisioning
+│   └── ansible/     # Host configuration and bootstrap
+├── gitops/
+│   ├── bootstrap/   # Argo CD root application
+│   ├── applications/# Application definitions
+│   └── resources/   # Kubernetes desired state
+├── liaison/          # Discord adapter and tests
+├── platform/         # Student Project Platform
+├── project/          # Project-specific workspace
+├── paper/            # Technical research paper
+├── poster/           # Technical poster
+└── week1/ ... week7/ # Engineering and validation guides
+```
+
+## Engineering Milestones
+
+| Phase | Engineering focus | Documentation |
+|---|---|---|
+| Week 1 | OpenStack, Terraform, Ansible and private networking | [Guide](week1/README.md) |
+| Week 2 | Kubernetes, GitOps, persistent storage and ingress | [Guide](week2/README.md) |
+| Week 3 | Observability, security and Student Project Platform | [Guide](week3/README.md) |
+| Week 4 | Agent Control Plane and Hermes integration | [Guide](week4/README.md) |
+| Week 5 | Discord liaison and persistent collaboration | [Guide](week5/README.md) |
+| Week 6 | Reproducibility, technical paper and poster | [Guide](week6/README.md) |
+| Week 7 | Consolidation, handover and release | [Guide](week7/README.md) |
+
+### Selected development contributions
+
+| Contribution | Pull request |
+|---|---|
+| Kubernetes and GitOps infrastructure | [#13](https://github.com/chpc-tech-eval/collab-agent-scc26/pull/13) |
+| Hermes model backend integration | [#22](https://github.com/chpc-tech-eval/collab-agent-scc26/pull/22) |
+| ACP diagnostic target | [#23](https://github.com/chpc-tech-eval/collab-agent-scc26/pull/23) |
+| API load balancer ingress access | [#29](https://github.com/chpc-tech-eval/collab-agent-scc26/pull/29) |
+| Discord liaison implementation | [#30](https://github.com/chpc-tech-eval/collab-agent-scc26/pull/30) |
+| Liaison persistent storage fix | [#31](https://github.com/chpc-tech-eval/collab-agent-scc26/pull/31) |
+| Liaison idempotency fix | [#33](https://github.com/chpc-tech-eval/collab-agent-scc26/pull/33) |
+| ACP response rendering | [#34](https://github.com/chpc-tech-eval/collab-agent-scc26/pull/34) |
+
+These contributions document implementation history. End-to-end acceptance requires separate runtime validation.
+
+## Security and Reliability
+
+The platform is designed around controlled access and explicit trust boundaries.
+
+- Private infrastructure administration through WireGuard.
+- Explicit account linking rather than trust in Discord display names.
+- Protected application credentials and Kubernetes Sealed Secrets.
+- Persistent application state independent of individual application pods.
+- Network and application monitoring.
+- Reviewed changes through protected Git branches.
+- Declarative application recovery through GitOps.
+
+Discord is a conversational interface, not a remote shell or an independent source of platform authority.
+
+## Validation and Experimental Evidence
+
+See [System Validation and Deployment Evidence](docs/VALIDATION.md)
+for observed cluster health, persistent storage and container image provenance.
+
+The project's acceptance criteria include:
+
+- Successful infrastructure provisioning.
+- Kubernetes node and network health.
+- Persistent storage provisioning and recovery.
+- GitOps reconciliation.
+- Application authentication and authorisation.
+- Discord-to-ACP request execution.
+- Duplicate request suppression.
+- Task history persistence following runtime replacement.
+- End-to-end latency and error measurements.
+- Reproducibility from documented deployment sources.
+
+See the [experiment provenance contract](docs/EXPERIMENT-PROVENANCE.md) and [reproducibility guide](week6/README.md) for evidence requirements.
+
+## Scope and Limitations
+
+This project is a student-scale proof of concept rather than a production research platform.
+
+The baseline uses a single Kubernetes control plane and does not provide control-plane high availability. GPU and model resources may be administered separately from the OpenStack environment.
+
+Telegram integration and broader mutation capabilities are stretch objectives rather than baseline requirements.
+
+## Research Deliverables
+
+**A Persistent and Auditable Discord Gateway for Agentic Research Operations**
+
+- [Technical paper](paper/)
+- [Technical poster (PDF)](poster/poster.pdf)
+- [Reproducibility methodology](week6/README.md)
+- [Experiment provenance](docs/EXPERIMENT-PROVENANCE.md)
+
+## Engineering Handover
+
+The [Engineering Handover Guide](docs/HANDOVER.md)
+provides operational references, troubleshooting guidance,
+known limitations and the final release checklist.
+
+## Contributing
+
+Development follows a protected branch workflow:
+
+```mermaid
+flowchart LR
+    A[Feature / Fix / Docs] -->|Reviewed PR| B[dev]
+    B -->|Reviewed Release PR| C[main]
+```
+
+All changes should include relevant validation evidence and respect the repository's security and deployment boundaries.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the full contribution policy.
+
+## Acknowledgements
+
+Developed as part of the CHPC Student Cluster Competition 2026 by the University of the Western Cape team.
+
+The project builds upon the programme's reference infrastructure, Agent Control Plane and reproducible engineering methodologies. See the [upstream reference map](docs/UPSTREAM-REFERENCE-MAP.md) for further information.
+
+---
+
+**University of the Western Cape · CHPC SCC 2026 · Collab Agent**
