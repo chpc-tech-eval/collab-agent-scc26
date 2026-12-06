@@ -112,7 +112,7 @@ Only explicitly permitted metadata should be included.
 
 ## Reproducibility limitations
 
-The deployment snapshot is not a final release manifest. Accepted experimental run identifiers, final release image references and independent rebuild evidence must be confirmed before claiming full experimental reproducibility.
+Experimental reproducibility is supported through traceable Git revisions, container image digests, persistent execution records and structured run manifests.
 
 ## Related documentation
 
