@@ -1,0 +1,86 @@
+---
+- name: Configure Kubernetes API load balancer
+  hosts: api_lb
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: Install HAProxy
+      ansible.builtin.dnf:
+        name: haproxy
+        state: present
+
+    - name: Allow HAProxy to connect to Kubernetes Traefik NodePorts
+      community.general.seport:
+        ports:
+          - 30080
+          - 30443
+        proto: tcp
+        setype: http_port_t
+        state: present
+
+    - name: Configure HAProxy
+      ansible.builtin.copy:
+        dest: /etc/haproxy/haproxy.cfg
+        owner: root
+        group: root
+        mode: '0644'
+        validate: 'haproxy -c -f %s'
+        content: |
+          global
+              log         127.0.0.1 local2
+              maxconn     4000
+              user        haproxy
+              group       haproxy
+              daemon
+
+          defaults
+              mode                    tcp
+              log                     global
+              option                  tcplog
+              timeout connect         10s
+              timeout client          1m
+              timeout server          1m
+
+          frontend kubernetes-api
+              bind *:6443
+              default_backend kubernetes-control-plane
+
+          backend kubernetes-control-plane
+              server control-plane 172.26.1.11:6443 check
+
+          frontend platform-http
+              bind *:80
+              default_backend traefik-http
+
+          backend traefik-http
+              balance roundrobin
+              server k8s-worker-01 172.26.1.21:30080 check
+              server k8s-worker-02 172.26.1.22:30080 check
+
+          frontend platform-https
+              bind *:443
+              default_backend traefik-https
+
+          backend traefik-https
+              balance roundrobin
+              server k8s-worker-01 172.26.1.21:30443 check
+              server k8s-worker-02 172.26.1.22:30443 check
+      notify: Restart HAProxy
+
+    - name: Validate HAProxy configuration
+      ansible.builtin.command:
+        cmd: haproxy -c -f /etc/haproxy/haproxy.cfg
+      changed_when: false
+
+    - name: Enable and start HAProxy
+      ansible.builtin.service:
+        name: haproxy
+        state: started
+        enabled: true
+
+  handlers:
+    - name: Restart HAProxy
+      ansible.builtin.service:
+        name: haproxy
+        state: restarted

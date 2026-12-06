@@ -1,0 +1,14 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: acp-model
+  namespace: agent-control-plane
+spec:
+  encryptedData:
+    ACP_MODEL_API_KEY: AgAH2aLqW5VjdznqnHG51ez8f3Le/lv3/+0die6Eg54jTU4TrqlTLfQ/zteJW2VpNNVCgvYzKf/RS8jTA0Hg8g7lyEsTCENtlVrTzqugHI+xfgi/yZOc78iRYLNX8INlBJNaZPPaKgGG/mGLksLGiTpw8tVofNksNPS6TYs80p4KsdJXltvScXQb0y5OakUJA3OEfoj0m6wKktvHmhJs0cgbeEEWT4gPTebT57jyj/iEHM0s4pBItr7NN1weCbJuk3dcudQRV7uz/m8gS7okDkr5ToxXej+4L/nep75JnZZBs/HGTD1ecaiyyumNmgZQ1pVnGDwcdmBa4okIn3ywCdijT4IupbyJPiyIxfAcSNeSLCoqEzQocjfMBqp6YjJnnCyUvFU4nlxh8Hc3gYaYNScOLz9jSxLeQUX3RnZ+nC8wNR/0t8DZ/DhmjI4cqqQE7JIwWTMwjpqpTJvl2JEYaRxDDJ68RVDcJppwmd7pKQn9SwRI+xoHkQAwpa/7cEzNRTnURpc1Wz6QTY9X9b94TFHI9capwZyRDC5qRPVvB3bpkCY65xHmz7OwvF0WvTQMpC371VT2dDDoE/Vzw+0gdWZJTiJAXKPBpsIdMWEqd7bAxvsJajxNRsj6dUTxAt4WhFrFrb9eAvbFDZh+AvsT4jdRmdURUeaJUysWwr55KeTyGOgKukP8E/ni78+aUZAsNR2YMb+1Db2aHzjaAA==
+  template:
+    metadata:
+      name: acp-model
+      namespace: agent-control-plane
+    type: Opaque

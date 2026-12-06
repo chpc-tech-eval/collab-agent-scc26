@@ -1,110 +1,174 @@
 \documentclass[conference]{IEEEtran}
 \IEEEoverridecommandlockouts
 
-\usepackage{graphicx}
-\usepackage{booktabs}
-\usepackage{amsmath}
 \usepackage{cite}
-\usepackage{url}
-
-\title{A Persistent and Auditable Discord Gateway for Agentic Research Operations}
-
-\author{\IEEEauthorblockN{Student A, Student B, Student C, Student D}
-\IEEEauthorblockA{Centre for High Performance Computing / SCC26 Student Project\\
-South Africa\\
-\{student1, student2, student3, student4\}@example.invalid}
-\and
-\IEEEauthorblockN{Mentor Name}
-\IEEEauthorblockA{Mentor / Affiliation\\
-mentor@example.invalid}}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{seqsplit}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
 
 \begin{document}
+
+\title{A Persistent and Auditable Control Plane for Bounded Agentic Research Operations on Cloud-Native Infrastructure}
+
+\author{
+\IEEEauthorblockN{Maxwell Kei Farouk, Erin Jordan Salo, Ashley Kieran Tom, Pride McPetane Mnisi}
+\IEEEauthorblockA{\textit{Team Jargon --- University of the Western Cape / CHPC SCC26 Student Project}\\
+Cape Town, South Africa\\
+\{4502894, 4540477, 4564098, 4503127\}@myuwc.ac.za}
+\and
+\IEEEauthorblockN{\textbf{Mentors:} Justin Marc Cheney, Nyameko Lisa}
+\IEEEauthorblockA{\textit{University of the Western Cape / CHPC}\\
+South Africa\\
+4323819@myuwc.ac.za}
+}
+
 \maketitle
 
 \begin{abstract}
-% 100--150 words. State: problem/context; what you built/tested; method; one or two
-% evidence-backed findings; why the result matters. Do not put literature review here.
-This paper presents ...
+Integrating conversational interfaces and autonomous agents into scientific computing environments introduces risks around privilege escalation, non-deterministic execution, and unrecoverable state. We present a persistent, auditable control plane for bounded agentic research operations deployed on a five-node OpenStack Kubernetes substrate. Our architecture separates user-facing session authentication from task orchestration and model inference using 75-second Ed25519 assertions, deterministic UUIDv5 idempotency keys, a dedicated PostgreSQL task and evidence ledger, and a least-privilege singleton Hermes worker constrained by Cilium default-deny egress policies. Empirical validation demonstrates full configuration idempotence across infrastructure convergence, sub-millisecond cross-node clock synchronization ($|\Delta t| < 0.42~\text{ms}$), deterministic failure semantics under missing telemetry (\texttt{diagnostic\_no\_data}) and egress policy containment (\texttt{hermes\_timeout}), end-to-end diagnostic inference (32.86~s direct; 25.09~s initial Discord and 24.66~s post-restart Discord with 19.85~ms adapter overhead), 0.11~ms local rejection of unlinked Discord identities, and durable audit history across simultaneous worker and liaison pod deletions.
 \end{abstract}
 
 \begin{IEEEkeywords}
-OpenStack, Kubernetes, GitOps, reproducibility, % add 2--4 project-specific keywords
+OpenStack, Kubernetes, GitOps, reproducibility, agentic workflows, zero-trust architecture, auditability
 \end{IEEEkeywords}
 
 \section{Introduction}
-% ~0.5 page.
-% 1) What problem are you studying?
-% 2) Why does it matter?
-% 3) What gap/question does this student project address?
-% 4) End with 2--4 concrete contributions, not promises.
+Conversational platforms such as Discord and automated large language model (LLM) agents are increasingly used to query cluster health and orchestrate scientific workflows. However, granting an LLM direct shell access, Kubernetes cluster-admin tokens, or cloud credentials violates least-privilege security and undermines experimental auditability~\cite{kubernetes,openstack}.
+
+This project addresses the engineering problem of enabling conversational and web-driven cluster diagnostics without expanding the infrastructure attack surface. Specifically, we investigate how to enforce cryptographic authorization, durable state persistence, and strict network containment across a reproducible cloud-native stack within student cloud quota limits~\cite{kubernetes,openstack}.
+
+This work makes three concrete contributions:
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Strict Privilege Separation:} Decoupling user-facing authentication from task orchestration via account-linked Discord identity checks, 75-second server-side Ed25519 signed assertions, deterministic UUIDv5 idempotency keys, a PostgreSQL state ledger, and a tokenless, shell-free singleton Hermes worker.
+    \item \textbf{Deterministic Multi-Layer Substrate:} A declarative five-node Rocky Linux~9 OpenStack Kubernetes platform (Terraform \texttt{v1.15.3}, Kubernetes \texttt{v1.36.4}, Cilium \texttt{v1.20.1}, Argo~CD) isolated behind a WireGuard perimeter and encrypted via offline \texttt{kubeseal} secrets~\cite{kubernetes,openstack}.
+    \item \textbf{Auditable Failure Semantics and State Recovery:} Empirical demonstration that missing telemetry and egress-blocked runtime dependencies terminate in explicit failure states, deterministic evidence is persisted prior to LLM summarization, and canonical task history survives simultaneous liaison and worker pod deletions.
+\end{enumerate}
 
 \section{System Architecture and Context}
-% ~0.5--0.7 page. Describe only the components needed to understand your experiment.
-% Include one readable architecture figure. Separate Sebowa OpenStack/Kubernetes from
-% externally allocated A100/H200 resources when applicable.
+The platform separates infrastructure provisioning, cluster orchestration, and inference across distinct trust boundaries (Fig.~\ref{fig:arch}). On the Sebowa OpenStack cloud (\texttt{RegionOne}), five Rocky Linux~9 instances totaling 185~GB of SSD block storage are partitioned across two isolated Layer-2 Neutron networks (MTU~8950)~\cite{openstack}: a management subnet hosting a perimeter bastion (\texttt{edge-01}, \texttt{C6.small}, 50~GB) and a cluster subnet hosting an HAProxy API load balancer (\texttt{api-lb-01}, \texttt{C2.tiny}, 25~GB), a single control plane (\texttt{k8s-cp-01}, \texttt{C4.small}, 30~GB), and two compute workers (\texttt{k8s-worker-01/02}, \texttt{C8.medium}, 40~GB each).
+
+External network exposure is restricted to a single Floating IP on \texttt{edge-01} permitting encrypted WireGuard administrative tunnel ingress (\texttt{51820/udp}), with public SSH revoked post-bootstrap~\cite{openstack,wireguard}. Symmetric routing between VPN clients and internal nodes is maintained via a Neutron router static route and \texttt{allowed\_address\_pairs} on \texttt{edge-01}~\cite{openstack,wireguard}.
 
 \begin{figure}[t]
-  \centering
-  % \includegraphics[width=\columnwidth]{figures/architecture.pdf}
-  \fbox{\parbox[c][30mm][c]{0.92\columnwidth}{\centering Replace with architecture figure}}
-  \caption{System architecture and experimental boundary.}
-  \label{fig:architecture}
+\centering
+\includegraphics[width=0.95\columnwidth]{figures/architecture.pdf}
+\caption{System architecture and privilege separation boundary between user-facing identity, ACP state persistence, least-privilege Hermes execution, and isolated model serving.}
+\label{fig:arch}
 \end{figure}
 
+Above the Kubernetes substrate, the Agent Control Plane (ACP) enforces a Phase-1 bounded vertical slice:
+\begin{multline}
+\text{Client} \rightarrow \text{Platform / Liaison} \rightarrow \text{ACP API} \\
+\rightarrow \text{Postgres} \rightarrow \text{Hermes} \rightarrow \text{LLM}
+\end{multline}
+Users authenticate to the Student Project Platform or invoke \texttt{!diag} through a \texttt{discord-liaison} adapter backed by a 1~GiB Cinder volume (\texttt{discord-liaison-state}) storing SQLite deduplication state (\texttt{/data/liaison.db}) and exposing Prometheus metrics on \texttt{127.0.0.1:9108/metrics}. Rather than trusting Discord display names or server roles, the liaison normalizes provider envelopes, maps verified Discord snowflake IDs against explicit platform principals (\texttt{discord-liaison-config}), and signs 75-second Ed25519 assertions (\texttt{iss: quantum-platform}, \texttt{aud: agent-control-plane}, \texttt{scope: admin:diagnostics}) alongside deterministic RFC~4122 UUIDv5 \texttt{Idempotency-Key} headers derived from \texttt{discord:<guild\_id>:<channel\_id>:<event\_id>}.
+
+The ACP API verifies assertion claims, deduplicates retries, persists queued tasks in a dedicated PostgreSQL database (schema \texttt{v8}), and dispatches a single read-only Prometheus diagnostic (\texttt{quantum-platform-pod-readiness} under the \texttt{admin-readonly} profile) to a singleton Hermes worker (\texttt{agent-control-plane-hermes-0}). Hermes executes without Kubernetes API tokens, OpenStack credentials, host mounts, or shell tools, querying an isolated OpenAI-compatible inference service (Ollama \texttt{0.5.7} running \texttt{llama3.2:1b} in namespace \texttt{model-serving}) only after telemetry evidence is persisted.
+
 \section{Methodology}
-% ~0.7--1.0 page.
-% Define reproducible procedure, versions, resources, workload/scenario, variables,
-% controls, metrics and success/failure criteria. State what was held constant.
 
 \subsection{Platform and Software Baseline}
-% Git SHA(s), immutable image digest(s), Kubernetes/OpenStack resources, relevant versions.
+To prevent configuration drift, layer ownership is strictly bounded: Terraform (\texttt{v1.15.3}, OpenStack provider \texttt{3.4.0}) provisions cloud topology pinned to Rocky Linux~9 image UUID \texttt{\seqsplit{3f6c7f95-e1c7-4473-bd06-f34bdf65eda1}}~\cite{terraform}; Ansible converges OS baselines (\texttt{chronyd}, HAProxy, \texttt{containerd v2.3.4}, \texttt{kubeadm v1.36.4})~\cite{kubernetes}; Cilium (\texttt{v1.20.1}) provides VXLAN pod overlay networking~\cite{cilium}; and Argo~CD reconciles cluster workloads from the protected \texttt{dev} branch~\cite{argocd}. Secrets—including Discord bot tokens, Ed25519 signing keys, and the namespace-scoped \texttt{ghcr-pull-secret}—are encrypted offline using \texttt{kubeseal}, while mutable state files (\texttt{*.tfstate}) and private inventories are excluded via \texttt{.gitignore}.
 
-\subsection{Experimental Procedure}
-% Exact experiment sequence and number of repeats where meaningful.
+ACP resources deploy via sequential Argo~CD sync waves from upstream commit \texttt{\seqsplit{4bf0a3f292ab7750f91afea2f30d9519d1fccb42}}~\cite{argocd}: namespaces and Cilium NetworkPolicy isolation (Wave~$-3$), SealedSecrets (Wave~$-2$), dedicated ACP PostgreSQL (Wave~0), schema migration (Wave~1), ACP API, singleton Hermes worker, and co-located \texttt{discord-liaison} deployment with its \texttt{cinder-agent-retain} PVC (Wave~2), and Student Platform integration (Wave~3). Offline CI validation executes seven synthetic fixture tests (\texttt{test\_bot.py}) covering valid envelopes, malformed payloads, duplicate suppression, unlinked identity denial, authorized command mapping, and ACP unavailability without live Discord tokens. Workloads pin immutable OCI digests:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Student Platform:} \texttt{\seqsplit{sha256:ff4b60be54d10b79ce8249846e448d1a87491dc32d04000811804ad40d1a0b68}}
+    \item \textbf{ACP API:} \texttt{\seqsplit{sha256:88286de5de5b7c5152115bda926c2e6c54fa218483d9ba9fea27cb42620af3fa}}
+    \item \textbf{Hermes Worker:} \texttt{\seqsplit{sha256:4ef8c30839b7065a7a7e52815c4ae2f71df83ca90da8d1d3f65ae217e2d8c445}}
+    \item \textbf{Inference Target:} \texttt{llama3.2:1b} (Revision \texttt{\seqsplit{a566d20d226a8e2ef0747639dc8a3fc1c43f9dba}}; Ollama \texttt{0.5.7})
+\end{itemize}
 
-\subsection{Metrics and Evidence}
-% Name metrics/log sources and how timestamps/results were correlated.
+\subsection{Network Isolation and Security}
+Defense-in-depth enforcement spans perimeter and intra-cluster boundaries. At the cloud perimeter, external administrative access is encapsulated exclusively within a WireGuard overlay (\texttt{51820/udp}) terminated on \texttt{edge-01}~\cite{wireguard}, reinforced by host-level \texttt{nftables} filtering and per-node OpenStack Security Groups. Within the cluster, Cilium enforces identity-aware eBPF \texttt{NetworkPolicy} rules isolating \texttt{agent-control-plane} under a default-deny egress posture~\cite{cilium}, with \texttt{acp-model-egress} permitting outbound Hermes traffic solely to CoreDNS, ACP PostgreSQL, Prometheus, and the internal Ollama endpoint (port \texttt{11434}).
+
+\subsection{Experimental Procedure and Metrics}
+Validation proceeded across four stages: (1)~consecutive Ansible \texttt{bootstrap.yml} runs, \texttt{chronyc tracking} NTP checks, \texttt{cilium connectivity test}, and Cinder PVC persistence verification; (2)~diagnostic tasks triggered under missing telemetry (\texttt{quantum-platform}) and default-deny Cilium egress rules; (3)~live metric injection, end-to-end inference, and deletion of \texttt{agent-control-plane-hermes-0} to verify canonical PostgreSQL state retention versus runtime-local PVC state; and (4)~Week~5 Discord identity-linking, UUIDv5 duplicate suppression, unauthorized user denial, full-output UI verification, and simultaneous dual-pod (\texttt{discord-liaison} and \texttt{agent-control-plane-hermes-0}) deletion and recovery tests instrumented via Prometheus counters and histograms. Evidence was correlated via retained OpenStack CLI outputs, Ansible logs, \texttt{chronyc} telemetry, and PostgreSQL task/run/event records indexed by UTC timestamps and UUIDs.
 
 \section{Results}
-% ~1--1.3 pages. Present measured observations before interpretation.
-% Use compact tables/plots. Do not report fake placeholders in the final paper.
+
+\subsection{Substrate Reproducibility and Clock Precision}
+Repeated execution of \texttt{bootstrap.yml} across all five nodes achieved \texttt{ok=5, changed=0, unreachable=0, failed=0}. All nodes synchronized to a Stratum~2 NTP server (\texttt{we-make-fibre-epic.atomic.ac}) within 0.42~milliseconds of UTC (Table~\ref{tab:baseline}), ensuring accurate cross-node log correlation. After CNI deployment (Cilium \texttt{v1.20.1}), all three Kubernetes nodes reached \texttt{Ready} status, \texttt{cilium connectivity test} passed without packet loss, and Cinder CSI persisted test data across pod deletion and recreation.
 
 \begin{table}[t]
 \centering
-\caption{Example result structure (replace with real measurements).}
-\label{tab:results}
-\begin{tabular}{lll}
+\caption{Baseline Host Convergence and NTP Clock Precision}
+\label{tab:baseline}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{llcc}
 \toprule
-Configuration & Metric & Measured value \\
+\textbf{Host} & \textbf{Flavor (SSD)} & \textbf{Run 2} & \textbf{Offset ($\Delta t$)} \\
 \midrule
-A & metric-1 & TBD \\
-B & metric-1 & TBD \\
+\texttt{edge-01}       & \texttt{C6.small} (50G)  & \texttt{ok=5, chg=0} & $-0.20~\mu\text{s}$   \\
+\texttt{api-lb-01}     & \texttt{C2.tiny} (25G)   & \texttt{ok=5, chg=0} & $-120.63~\mu\text{s}$ \\
+\texttt{k8s-cp-01}     & \texttt{C4.small} (30G)  & \texttt{ok=5, chg=0} & $+419.43~\mu\text{s}$ \\
+\texttt{k8s-worker-01} & \texttt{C8.medium} (40G) & \texttt{ok=5, chg=0} & $-0.08~\mu\text{s}$   \\
+\texttt{k8s-worker-02} & \texttt{C8.medium} (40G) & \texttt{ok=5, chg=0} & $-12.81~\mu\text{s}$  \\
 \bottomrule
 \end{tabular}
 \end{table}
 
+\subsection{Auditable Task Execution and Failure Recovery}
+Table~\ref{tab:runs} summarizes retained ACP task and run provenance records. Under missing telemetry (Run \texttt{86512570}), ACP verified the signed assertion, persisted task state in PostgreSQL, queried Prometheus, and terminated explicitly with \texttt{diagnostic\_no\_data} without fabricating an LLM response. Under default-deny egress (Run \texttt{2edea64f}), Cilium blocked an unauthorized outbound \texttt{pip} connection at \texttt{23:53:23Z}, causing a clean 180~s \texttt{hermes\_timeout} without external leakage.
+
+Following offline package configuration remediation and deployment of a single workload pod in \texttt{quantum-platform}, direct end-to-end diagnostic inference succeeded (Task \texttt{628f2872}, Run \texttt{06149af5}). Event timestamps confirm queue claim required 0.72~s, Prometheus pod-readiness aggregation (\texttt{\seqsplit{sum by (condition) on kube\_pod\_status\_ready}}) persisted deterministic counts (\texttt{true: 1, false: 0, unknown: 0}) in 0.09~s, and Ollama \texttt{POST /v1/chat/completions} inference (\texttt{llama3.2:1b}) completed in 23.4~s (32.04~s stage duration; 32.86~s total from creation). Deleting \texttt{agent-control-plane-hermes-0} while ACP API and PostgreSQL pods remained untouched (age 129~m, 0~restarts) caused Kubernetes to recreate the worker and reattach the identical Cinder profile volume (\texttt{\seqsplit{profile-agent-control-plane-hermes-0}}, PVC UID \texttt{\seqsplit{9dd098f3-dfd7-4347-a70d-df7030b5f339}}, storage class \texttt{cinder-agent-retain}), preserving runtime-local session files (\texttt{state.db}, caches) while regenerating \texttt{config.yaml} and \texttt{SOUL.md}; a subsequent diagnostic (Task \texttt{12c02f2a}, Run \texttt{ca694e7f}) succeeded in 30.13~s.
+
+In Week~5 Discord integration validation, an authorized \texttt{!diag} command created Task \texttt{ea1d83de} (Run \texttt{662e614c}) at \texttt{2026-12-05T02:50:22Z}, progressing from queue claim ($+1.00~\text{s}$) and Prometheus query execution ($+57~\text{ms}$, returning \texttt{"true": 1, "false": 0, "unknown": 0}) to local CPU Ollama summarization ($+24.03~\text{s}$, 25.09~s total ACP runtime). Conversely, an unlinked Discord user (\texttt{1454537944021864687}) was rejected locally by \texttt{LiaisonService} in 0.11~ms (\texttt{liaison\_unauthorised\_requests\_total = 1.0}) without minting a JWT or submitting an ACP task (\texttt{liaison\_acp\_queue\_run\_latency\_seconds\_count} remained \texttt{1.0}). Simultaneously deleting both \texttt{discord-liaison} and \texttt{agent-control-plane-hermes-0} preserved canonical PostgreSQL audit records (Task \texttt{ea1d83de}, events 16--19) and reattached \texttt{discord-liaison-state}; a subsequent Discord \texttt{!diag} request (Task \texttt{881a29b6}, Run \texttt{3c1defb0}) completed in 24.6649~s end-to-end (24.6450~s ACP queue-to-run latency; 19.85~ms liaison overhead; 0~retries). Finally, a full-output Discord UI verification run (Task \texttt{1d20295f}, Run \texttt{8998f0d3}, \texttt{2026-12-05T03:12:59Z}) confirmed clean rendering of the \textbf{Analysis:} block directly from ACP's summary field alongside persisted readiness evidence.
+
+\begin{table*}[t]
+\centering
+\caption{Retained ACP Task and Run Provenance Records (UTC)}
+\label{tab:runs}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{llllp{8.0cm}}
+\toprule
+\textbf{Test Scenario} & \textbf{Task ID (Prefix)} & \textbf{Run ID (Prefix)} & \textbf{Timestamp (UTC)} & \textbf{Terminal State \& Empirical Observation} \\
+\midrule
+Missing Telemetry      & \texttt{69f726bf-f6c4...} & \texttt{86512570-d2a9...} & \texttt{2026-12-04T23:28:20Z} & \texttt{diagnostic\_no\_data}: Assertion verified; 0 pods in \texttt{quantum-platform}; no fabricated output. \\
+Egress Containment     & \texttt{2699163a-828e...} & \texttt{2edea64f-83c7...} & \texttt{2026-12-04T23:53:18Z} & \texttt{hermes\_timeout} (180~s): Cilium egress policy blocked runtime \texttt{pip install boto3} to PyPI. \\
+E2E Inference          & \texttt{628f2872-c083...} & \texttt{06149af5-b840...} & \texttt{2026-12-05T01:02:59Z} & \texttt{succeeded} (32.86~s total): Persisted \texttt{ready=1} in 0.09~s prior to \texttt{llama3.2:1b} inference (23.4~s HTTP). \\
+Post-Restart (Hermes)  & \texttt{12c02f2a-df39...} & \texttt{ca694e7f-9147...} & \texttt{2026-12-05T01:17:36Z} & \texttt{succeeded} (30.13~s): Completed after \texttt{hermes-0} pod deletion; PVC UID \texttt{9dd098f3...} reattached. \\
+Discord Gateway E2E    & \texttt{ea1d83de-17cc...} & \texttt{662e614c-ce2c...} & \texttt{2026-12-05T02:50:22Z} & \texttt{succeeded} (25.09~s ACP): Prometheus query in 57~ms; local \texttt{llama3.2:1b} summary in 24.03~s. \\
+Post-Dual-Pod Restart  & \texttt{881a29b6-536d...} & \texttt{3c1defb0-3c4a...} & \texttt{2026-12-05T02:59:57Z} & \texttt{succeeded} (24.66~s E2E): Completed after deleting both \texttt{discord-liaison} and \texttt{hermes-0} (19.85~ms overhead). \\
+Full-Output Discord UI & \texttt{1d20295f-4072...} & \texttt{8998f0d3-4e52...} & \texttt{2026-12-05T03:12:59Z} & \texttt{succeeded}: Rendered clean \textbf{Analysis:} block directly from ACP summary (\texttt{true:1, false:0, unknown:0}). \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
 \section{Discussion and Limitations}
-% Explain why results behaved as observed; relate to architecture/resource constraints;
-% discuss measurement uncertainty, failed tests, threats to validity and what cannot be
-% concluded from this small POC.
+
+\subsection{Egress Policy vs.\ Runtime Lazy Loading}
+The \texttt{hermes\_timeout} failure (Run \texttt{\seqsplit{2edea64f-83c7-4615-8695-25bd0d28436f}}) revealed an unintended interaction between strict default-deny Cilium egress rules and the upstream Hermes worker attempting an implicit runtime installation (\texttt{pip install boto3}) four seconds after task start. Because upstream \texttt{worker.py} constructs a sanitized subprocess environment and rewrites \texttt{config.yaml} on startup, container environment variables alone could not disable lazy installs. We resolved this declaratively in Git by mounting a ConfigMap (\texttt{hermes-installer-config}) to \texttt{/etc/pip.conf} (\texttt{no-index = true}) and \texttt{/etc/uv/uv.toml} (\texttt{offline = true}), forcing offline package lookups to fail fast.
+
+\subsection{StorageClass Binding Semantics and Sync-Wave Deadlocks}
+Integrating the Discord liaison introduced two subtle orchestration failures. First, because none of the cluster's Cinder StorageClasses carried a default-class annotation and all used \texttt{volumeBindingMode: WaitForFirstConsumer}, placing \texttt{discord-liaison-state} in Argo~CD Wave~$-4$ while scheduling \texttt{discord-liaison} in Wave~2 caused a circular deadlock (\texttt{FailedBinding}) that halted subsequent sync waves; explicitly setting \texttt{storageClassName: cinder-agent-retain} and co-locating the PVC and Deployment in Wave~2 resolved the cycle. Second, sending a colon-delimited string (\texttt{discord:<guild>:<channel>:<event>}) in \texttt{Idempotency-Key} triggered an HTTP~422 rejection from ACP's RFC~4122 UUID validator; deriving deterministic UUIDv5 identifiers via \texttt{uuid.uuid5(uuid.NAMESPACE\_URL, ...)} preserved cross-restart retry deduplication while satisfying schema validation.
+
+\subsection{Evidence-First Persistence vs.\ Small-Model Hallucination}
+Across direct (Run \texttt{06149af5}) and Discord-triggered (Runs \texttt{662e614c}, \texttt{8998f0d3}) executions, persisted Prometheus evidence unambiguously recorded zero unready pods (\texttt{"true": 1, "false": 0, "unknown": 0}). Because the PromQL query groups by condition (\texttt{sum by (condition)}), \texttt{kube-state-metrics} emits three mutually exclusive time series—one each for \texttt{true}, \texttt{false}, and \texttt{unknown}—evaluated at the exact same scrape timestamp. Lacking Kubernetes domain priors, quantized \texttt{llama3.2:1b} misinterpreted these three gauge buckets as duplicate observations and falsely inferred ``1 out of 2 pods'' failed its \texttt{Ready} condition. Persisting structured Prometheus evidence in PostgreSQL prior to LLM summarization allows operators to audit deterministic ground truth directly rather than relying solely on small-model prose.
+
+\subsection{Operational Limitations and Threats to Validity}
+Within student cloud quotas, four operational constraints apply:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Single-Replica Availability Risk:} The cluster operates with a single control-plane node (\texttt{k8s-cp-01}), a singleton Hermes worker, and a single-replica Student Project Platform pod; a pod restart briefly interrupts portal availability until Kubernetes reschedules it.
+    \item \textbf{Application-Level Probe Scope:} A passing Kubernetes readiness probe verifies only HTTP endpoint responsiveness, not end-to-end authentication, database queries, or downstream ACP execution under live traffic.
+    \item \textbf{Inference Latency and Perimeter Gating:} CPU-bound Ollama inference (\texttt{model-serving}) incurs $\sim$23.4--24.0~s generation latency per diagnostic summary, public browser/TLS acceptance remained gated by an external \texttt{80/443} security-group rule on \texttt{api-lb-01}, and the instructor-approved controlled outage test was deferred in favor of the retained \texttt{hermes\_timeout} failure trace.
+    \item \textbf{Destructive Full-Substrate Teardown Risk:} Because public bootstrap SSH (\texttt{22/tcp}) on \texttt{edge-01} is revoked post-convergence in favor of WireGuard ingress (\texttt{51820/udp}), a full cloud teardown destroys the VPN bastion required for Ansible SSH access unless temporary public SSH ingress is re-opened. Combined with the risk of wiping retained PostgreSQL audit volumes, encountering Cinder volume re-attachment races, or hitting external registry pull limits during final evaluation, full-substrate reproducibility was verified via idempotent \texttt{terraform plan}, \texttt{ansible-playbook --check}/re-runs, and pod-level destruction rather than a destructive cloud wipe.
+\end{itemize}
 
 \section{Reproducibility}
-% Short but explicit: repository revision, image digests, protected inputs, rebuild test,
-% what was automated, what remained manual, and whether the key result was reproduced.
+All infrastructure and platform manifests are version-controlled at \url{https://github.com/chpc-tech-eval/collab-agent-scc26} (upstream ACP/Hermes commit \texttt{\seqsplit{4bf0a3f292ab7750f91afea2f30d9519d1fccb42}}, Student Platform tag \texttt{\seqsplit{sha-d476011f1e05973e544f86d02f4a87f6eebfa7f2}}, branch \texttt{dev}). Cloud resource provisioning via Terraform (\texttt{v1.15.3}), OS and Kubernetes cluster convergence (\texttt{v1.36.4}), and declarative GitOps reconciliation via Argo~CD are fully automated~\cite{kubernetes,terraform,argocd}. Container images are pinned by SHA-256 digest and OS boot volumes by OpenStack UUID (\texttt{\seqsplit{3f6c7f95-e1c7-4473-bd06-f34bdf65eda1}}), requiring only out-of-band private inputs (\texttt{clouds.yaml}, WireGuard/SSH keys, Ed25519 signing keys, Discord bot token and GHCR pull SealedSecrets, and \texttt{kubeseal} certificate) excluded from Git. To preserve retained audit evidence and avoid re-introducing a temporary public SSH bootstrap window on \texttt{edge-01}, end-to-end reproducibility was verified non-destructively via zero-drift Terraform plan checks, repeated idempotent Ansible convergence (\texttt{ok=5, changed=0}), and stateful pod deletion-and-recovery cycles.
 
 \section{Conclusion and Future Work}
-% 1 short paragraph: answer the research question at the level supported by evidence.
-% Then name the most defensible next step(s), not a wishlist.
+Separating conversational and web authentication from Ed25519-authorized task orchestration, PostgreSQL state persistence, and network-isolated inference enables auditable agentic operations without exposing underlying cluster or cloud credentials. Future work will evaluate larger quantized models on dedicated hardware accelerators, add multi-replica control-plane high availability, and expand read-only observability tools gated by per-tool assertion scopes.
 
 \section*{Acknowledgment}
-% Acknowledge CHPC/NICIS/CSIR, mentors, infrastructure providers and collaborators as appropriate.
-
-% Project-specific minimum evidence ideas retained as author comments:
-% - One Discord message → authenticated ACP task → persistent task/run → reply vertical slice.
-% - External identity mapping that does not trust display names alone.
-% - Duplicate/retry handling and an unauthorised-user denial test.
-% - Proof that deleting/respawning the agent runtime does not lose canonical task results.
-% - Basic latency/error telemetry and a clear privacy/retention statement.
+The authors thank the Centre for High Performance Computing (CHPC), NICIS, CSIR, the Sebowa OpenStack infrastructure team, and our project mentors Justin Marc Cheney and Nyameko Lisa for compute resources and technical guidance.
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}
