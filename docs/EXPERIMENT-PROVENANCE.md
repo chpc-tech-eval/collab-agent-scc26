@@ -1,74 +1,123 @@
-# Experiment and Run Provenance Contract
+# Experiment and Run Provenance
 
-This student programme adopts a core principle from `quantum-workflows`:
+## Overview
 
-> **Provenance is part of the result.**
+The UWC SCC26 project investigates whether Discord can provide a useful conversational interface to platform agents while preserving authentication, authorisation, persistent history and auditability.
 
-A benchmark, security exercise, agent run or performance figure is not reproducible if you cannot identify the exact source, software environment, parameters, placement and timestamps that produced it.
+Our approach follows the provenance principles established by the upstream quantum-workflows project.
 
-## Minimum manifest
+> Provenance is part of the result.
 
-Use JSON or YAML. Keep it machine-readable.
+## Evidence collection
+
+The project uses multiple sources of engineering evidence:
+
+| Evidence source | Purpose |
+|---|---|
+| Git commit history | Identify source code and configuration revisions |
+| GitHub pull requests | Record implementation decisions and reviews |
+| GHCR image digests | Identify deployed container versions |
+| ACP PostgreSQL database | Persistent task and run history |
+| Discord liaison SQLite database | Request correlation, idempotency and response tracking |
+| Prometheus and Grafana | Operational metrics and service monitoring |
+| Kubernetes diagnostics | Workload readiness and persistent storage validation |
+| Technical paper and poster | Research findings and conclusions |
+
+## Request traceability
+
+The Discord liaison implementation uses deterministic identifiers derived from Discord event information to support request correlation and duplicate handling.
+
+Requests are submitted to the Agent Control Plane through an authenticated interface. Task and run history is maintained by the ACP, while the liaison maintains its own persistent request-tracking state.
+
+This design supports investigation of individual requests without relying exclusively on transient container logs.
+
+## Experimental manifest
+
+Accepted experimental runs should include a machine-readable manifest using the following structure:
 
 ```yaml
 schema_version: '1.0'
-run_id: <uuid-or-unique-id>
-project: <team-slug>
-experiment: <human-readable-name>
-status: running|completed|failed
-started_at: <UTC RFC3339>
-finished_at: <UTC RFC3339>
+run_id: <unique-run-id>
+project: uwc-collab-agent-scc26
+experiment: <experiment-name>
+status: completed
+started_at: <UTC-timestamp>
+finished_at: <UTC-timestamp>
+
 source:
-  repository: <url>
+  repository: chpc-tech-eval/collab-agent-scc26
   commit: <full-git-sha>
   dirty: false
+
 software:
   images:
-    - name: <logical-name>
-      ref: <immutable-tag-or-digest>
+    - name: discord-liaison
+      ref: <immutable-image-digest>
+    - name: agent-control-plane
+      ref: <immutable-image-digest>
+    - name: hermes
+      ref: <immutable-image-digest>
+
 execution:
-  location: sebowa-kubernetes|a100|h200|other-approved-target
-  host_class: <logical-class>
-  namespace: <if applicable>
+  location: sebowa-kubernetes
+  namespace: <namespace>
   requested_resources: {}
+
 parameters: {}
 metrics: {}
+
 artifacts:
-  - path: <relative path or durable result reference>
-    sha256: <digest where retained>
-notes: <short limitations/conditions>
+  - path: <result-reference>
+    sha256: <artifact-digest>
+
+notes: <limitations-and-conditions>
 ```
 
-## What never goes in a manifest
+This is the required recording format, not a completed experimental result.
 
-Never dump `os.environ` or the full process environment. Never record:
+## Deployment evidence
 
-- API keys/tokens;
-- SSH/WireGuard private keys;
-- OpenStack credentials;
-- kubeconfigs;
-- Discord bot tokens;
-- raw confidential research/user data;
-- database passwords.
+The December deployment inspection recorded:
 
-Use an **allowlist** of safe metadata.
+- Three Ready Kubernetes nodes.
+- Fourteen synchronised Argo CD applications.
+- Eight Bound persistent volume claims.
+- Running ACP, Hermes, PostgreSQL, Discord liaison and Ollama workloads.
+- Observed container image digests.
 
-## Immutable software references
+The detailed results are available in [VALIDATION.md](VALIDATION.md).
 
-During active integration, a branch tag can move. For accepted experimental evidence, prefer an immutable image digest or immutable `sha-<commit>` tag and record the Git commit that built it.
+These observations establish infrastructure and workload readiness but do not independently demonstrate successful end-to-end experimental execution.
 
-## Results versus observability
+## Observability and durable results
 
-Prometheus/Grafana is live operational evidence. Your run manifest/result directory is the durable experimental record. Do not encode unique run IDs as unbounded Prometheus labels; keep them in logs/manifests and use bounded labels for dashboards.
+Prometheus and Grafana provide operational visibility into service behaviour.
 
-## Failure is a valid result
+Individual request identifiers belong in persistent records, logs and experimental manifests rather than unbounded Prometheus metric labels.
 
-Record failed runs with:
+Failed experiments should be retained alongside successful experiments, including sanitised error information, timestamps, configuration and available artifacts.
 
-- failure type;
-- sanitized message;
-- timestamps;
-- already-produced evidence/artifacts;
-- exact configuration used.
+## Confidentiality
 
-Deleting failed runs destroys useful engineering evidence.
+Experimental records must exclude:
+
+- API keys and authentication tokens.
+- Discord bot credentials.
+- SSH and WireGuard private keys.
+- OpenStack credentials and kubeconfigs.
+- Database passwords.
+- Confidential user or research data.
+
+Only explicitly permitted metadata should be included.
+
+## Reproducibility limitations
+
+The deployment snapshot is not a final release manifest. Accepted experimental run identifiers, final release image references and independent rebuild evidence must be confirmed before claiming full experimental reproducibility.
+
+## Related documentation
+
+- [System Validation](VALIDATION.md)
+- [System Architecture](ARCHITECTURE.md)
+- [Engineering Handover](HANDOVER.md)
+- [Technical Paper](../paper/main.tex)
+- [Research Poster](../poster/poster.pdf)
